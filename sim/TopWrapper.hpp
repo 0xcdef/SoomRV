@@ -6,6 +6,7 @@
 #include "VTop_SoC.h"
 #include "VTop_Top.h"
 #include "Debug.hpp"
+#include <cstdio>
 #include <memory>
 
 #ifdef TRACE
@@ -50,6 +51,11 @@ class TopWrapper
 #ifdef SAVEABLE
         VerilatedSave os;
         os.open(fileName.c_str());
+        if (!os.isOpen())
+        {
+            fprintf(stderr, "ERROR: could not open save file '%s'\n", fileName.c_str());
+            abort();
+        }
         os << main_time; // user code must save the timestamp
         os << *top;
 #endif
@@ -60,6 +66,11 @@ class TopWrapper
 #ifdef SAVEABLE
         VerilatedRestore os;
         os.open(fileName.c_str());
+        if (!os.isOpen())
+        {
+            fprintf(stderr, "ERROR: could not open restore file '%s'\n", fileName.c_str());
+            abort();
+        }
         os >> main_time;
         os >> *top;
 #else
