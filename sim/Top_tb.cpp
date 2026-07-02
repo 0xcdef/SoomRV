@@ -572,6 +572,11 @@ void Initialize(int argc, char** argv, Args& args)
         {
             std::string cmd = std::string("readelf -S ") + args.progFile;
             auto readelf = popen(cmd.c_str(), "r");
+            if (!readelf)
+            {
+                fprintf(stderr, "ERROR: failed to run '%s'\n", cmd.c_str());
+                abort();
+            }
             char* line = nullptr;
             size_t line_size = 0;
             while (getline(&line, &line_size, readelf) != -1)
@@ -595,6 +600,7 @@ void Initialize(int argc, char** argv, Args& args)
                             ELFSection{match[1], std::stoul(match[3], nullptr, 16), std::stoul(match[5], nullptr, 16)});
                 }
             }
+            pclose(readelf);
         }
 
         size_t numProgBytes = 0;
@@ -608,13 +614,26 @@ void Initialize(int argc, char** argv, Args& args)
             auto filename = section.name + ".bin";
             auto cmd = (TOOLCHAIN "objcopy -I elf32-little -j ") + section.name +
                        (" -O binary " + args.progFile + " " + filename);
-            if (system(cmd.c_str()) == -1)
+            if (system(cmd.c_str()) != 0)
+            {
+                fprintf(stderr, "ERROR: command failed: %s\n", cmd.c_str());
                 abort();
+            }
 
             FILE* f = fopen(filename.c_str(), "rb");
             if (!f)
+            {
+                fprintf(stderr, "ERROR: could not open '%s'\n", filename.c_str());
                 abort();
-            numProgBytes += fread(dstBytes, sizeof(uint8_t), maxSize, f);
+            }
+            size_t bytesRead = fread(dstBytes, sizeof(uint8_t), maxSize, f);
+            if (bytesRead == 0 && ferror(f))
+            {
+                fprintf(stderr, "ERROR: failed to read '%s'\n", filename.c_str());
+                fclose(f);
+                abort();
+            }
+            numProgBytes += bytesRead;
             fclose(f);
         }
         args.programBytes = numProgBytes;
@@ -622,7 +641,17 @@ void Initialize(int argc, char** argv, Args& args)
         if (!args.memDumpFile.empty())
         {
             FILE* f = fopen(args.memDumpFile.c_str(), "w");
-            fwrite(&pram[0], sizeof(uint32_t), numProgBytes, f);
+            if (!f)
+            {
+                fprintf(stderr, "ERROR: could not open memory dump file '%s'\n", args.memDumpFile.c_str());
+                abort();
+            }
+            if (fwrite(&pram[0], sizeof(uint32_t), numProgBytes, f) != numProgBytes)
+            {
+                fprintf(stderr, "ERROR: failed to write memory dump file '%s'\n", args.memDumpFile.c_str());
+                fclose(f);
+                abort();
+            }
             fclose(f);
         }
 
@@ -633,9 +662,18 @@ void Initialize(int argc, char** argv, Args& args)
             args.deviceTreeAddr = 0x80000000 + 0x4000000 - 1024 * 1024;
             FILE* dtbFile = fopen(args.deviceTreeFile.c_str(), "rb");
             if (!dtbFile)
+            {
+                fprintf(stderr, "ERROR: could not open device tree file '%s'\n", args.deviceTreeFile.c_str());
                 abort();
-            fread((char*)pram.data() + args.deviceTreeAddr - 0x80000000, sizeof(uint8_t),
+            }
+            size_t dtbRead = fread((char*)pram.data() + args.deviceTreeAddr - 0x80000000, sizeof(uint8_t),
                   (pram.size() * sizeof(uint32_t)) - (args.deviceTreeAddr - 0x80000000), dtbFile);
+            if (dtbRead == 0 && ferror(dtbFile))
+            {
+                fprintf(stderr, "ERROR: failed to read device tree file '%s'\n", args.deviceTreeFile.c_str());
+                fclose(dtbFile);
+                abort();
+            }
             fclose(dtbFile);
         }
     }
@@ -690,6 +728,11 @@ void Save(std::string fileName)
     wrap->save_model(fileName);
 #if defined(COSIM) | defined(KONATA)
     FILE* f = fopen((fileName + "_cosim").c_str(), "wb");
+    if (!f)
+    {
+        fprintf(stderr, "ERROR: could not open save file '%s_cosim'\n", fileName.c_str());
+        abort();
+    }
     if (fwrite(pram.data(), sizeof(uint32_t), pram.size(), f) != pram.size())
         abort();
     if (fwrite(&state, sizeof(state), 1, f) != 1)
@@ -707,6 +750,11 @@ void Restore(std::string fileName)
     wrap->restore_model(fileName);
 #if defined(COSIM) | defined(KONATA)
     FILE* f = fopen((fileName + "_cosim").c_str(), "rb");
+    if (!f)
+    {
+        fprintf(stderr, "ERROR: could not open restore file '%s_cosim'\n", fileName.c_str());
+        abort();
+    }
     if (fread(pram.data(), sizeof(uint32_t), pram.size(), f) != pram.size())
         abort();
     if (fread(&state, sizeof(state), 1, f) != 1)
@@ -740,6 +788,11 @@ void run_sim(Args& args, uint64_t timeout = 0)
 
 #ifdef KONATA
     konataFile = fopen("trace_konata.txt", "w");
+    if (!konataFile)
+    {
+        fprintf(stderr, "ERROR: could not open trace file 'trace_konata.txt'\n");
+        abort();
+    }
     fprintf(konataFile, "Kanata	0004\n");
 #endif
 
