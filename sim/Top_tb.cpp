@@ -16,6 +16,7 @@
 #include <cstring>
 #include <getopt.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "Fuzzer.hpp"
@@ -27,6 +28,57 @@
 #define GET(type, raw) type{sc_bv<type::_size>{(char*)raw}}
 
 uint64_t DEBUG_TIME;
+
+static int run_cmd(const std::vector<std::string>& args)
+{
+    std::vector<const char*> argv;
+    for (auto& a : args)
+        argv.push_back(a.c_str());
+    argv.push_back(nullptr);
+
+    pid_t pid = fork();
+    if (pid == -1)
+        return -1;
+    if (pid == 0)
+    {
+        execvp(argv[0], const_cast<char* const*>(argv.data()));
+        _exit(127);
+    }
+    int status;
+    if (waitpid(pid, &status, 0) == -1)
+        return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static FILE* run_cmd_read(const std::vector<std::string>& args)
+{
+    int pipefd[2];
+    if (pipe(pipefd) == -1)
+        return nullptr;
+
+    pid_t pid = fork();
+    if (pid == -1)
+    {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return nullptr;
+    }
+    if (pid == 0)
+    {
+        close(pipefd[0]);
+        dup2(pipefd[1], STDOUT_FILENO);
+        close(pipefd[1]);
+
+        std::vector<const char*> argv;
+        for (auto& a : args)
+            argv.push_back(a.c_str());
+        argv.push_back(nullptr);
+        execvp(argv[0], const_cast<char* const*>(argv.data()));
+        _exit(127);
+    }
+    close(pipefd[1]);
+    return fdopen(pipefd[0], "r");
+}
 
 #define LEN(x) (sizeof((x)) / sizeof((x[0])))
 std::unique_ptr<TopWrapper> wrap = std::make_unique<TopWrapper>();
@@ -549,13 +601,12 @@ void Initialize(int argc, char** argv, Args& args)
     else if (args.progFile.find(".s", args.progFile.size() - 2) != std::string::npos ||
              args.progFile.find(".S", args.progFile.size() - 2) != std::string::npos)
     {
-        if (system((std::string(TOOLCHAIN
-                                "as -mabi=ilp32 -march=rv32imac_zicsr_zfinx_zba_zbb_zbs_zicbom_zifencei -o temp.o ") +
-                    args.progFile)
-                       .c_str()) != 0)
+        if (run_cmd({TOOLCHAIN "as", "-mabi=ilp32",
+                    "-march=rv32imac_zicsr_zfinx_zba_zbb_zbs_zicbom_zifencei",
+                    "-o", "temp.o", args.progFile}) != 0)
             abort();
-        if (system(TOOLCHAIN "ld --no-warn-rwx-segments -Tlinker.ld test_programs/entry.o temp.o") !=
-            0)
+        if (run_cmd({TOOLCHAIN "ld", "--no-warn-rwx-segments",
+                    "-Tlinker.ld", "test_programs/entry.o", "temp.o"}) != 0)
             abort();
         args.progFile = "a.out";
     }
@@ -570,8 +621,7 @@ void Initialize(int argc, char** argv, Args& args)
         };
         std::vector<ELFSection> sections;
         {
-            std::string cmd = std::string("readelf -S ") + args.progFile;
-            auto readelf = popen(cmd.c_str(), "r");
+            auto readelf = run_cmd_read({"readelf", "-S", args.progFile});
             char* line = nullptr;
             size_t line_size = 0;
             while (getline(&line, &line_size, readelf) != -1)
@@ -606,9 +656,9 @@ void Initialize(int argc, char** argv, Args& args)
             size_t maxSize = pram.size() * sizeof(uint32_t) - (dstBytes - (uint8_t*)pram.data());
 
             auto filename = section.name + ".bin";
-            auto cmd = (TOOLCHAIN "objcopy -I elf32-little -j ") + section.name +
-                       (" -O binary " + args.progFile + " " + filename);
-            if (system(cmd.c_str()) == -1)
+            if (run_cmd({TOOLCHAIN "objcopy", "-I", "elf32-little",
+                        "-j", section.name, "-O", "binary",
+                        args.progFile, filename}) != 0)
                 abort();
 
             FILE* f = fopen(filename.c_str(), "rb");

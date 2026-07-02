@@ -70,7 +70,7 @@ WORKDIR /workspace
 ENTRYPOINT ["/bin/bash"]
 CMD ["-c", \
     "cd /workspace && \
-    git config --global --add safe.directory \\* && \
+    git config --global --add safe.directory /workspace && \
     rm -rf riscv-isa-sim && \
     mv /opt/riscv-isa-sim . && \
     make && \
