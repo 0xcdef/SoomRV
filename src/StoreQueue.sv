@@ -241,21 +241,22 @@ assign OUT_done = baseIndex == IN_comStSqN;
 
 // Sort uops to enqueue by storeSqN
 R_UOp rnUOpSorted[`DEC_WIDTH-1:0];
+logic[`DEC_WIDTH-1:0] rnStValid;
+SqN rnStSqN[`DEC_WIDTH-1:0];
 always_comb begin
     for (integer i = 0; i < `DEC_WIDTH; i=i+1) begin
-        rnUOpSorted[i] = 'x;
-        rnUOpSorted[i].valid = 0;
-
-        for (integer j = 0; j < `DEC_WIDTH; j=j+1) begin
-            // This could be one-hot...
-            if (IN_rnUOp[j].valid && IN_rnUOp[j].storeSqN[$clog2(`DEC_WIDTH)-1:0] == i[$clog2(`DEC_WIDTH)-1:0] &&
-                ((IN_rnUOp[j].fu == FU_AGU && IN_rnUOp[j].opcode >= LSU_SC_W) || IN_rnUOp[j].fu == FU_ATOMIC)
-            ) begin
-                rnUOpSorted[i] = IN_rnUOp[j];
-            end
-        end
+        rnStValid[i] = IN_rnUOp[i].valid &&
+            ((IN_rnUOp[i].fu == FU_AGU && IN_rnUOp[i].opcode >= LSU_SC_W) || IN_rnUOp[i].fu == FU_ATOMIC);
+        rnStSqN[i] = IN_rnUOp[i].storeSqN;
     end
 end
+UOpSort#(.WIDTH(`DEC_WIDTH), .UOP_T(R_UOp)) stSort
+(
+    .IN_uop(IN_rnUOp),
+    .IN_valid(rnStValid),
+    .IN_sqN(rnStSqN),
+    .OUT_sorted(rnUOpSorted)
+);
 
 // Dequeue logic to infer sequential reads from SQ
 logic[IDX_LEN-1:0] deqAddrsSorted[NUM_OUT-1:0];
@@ -390,7 +391,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Write Loaded Data
         for (integer i = 0; i < NUM_AGUS; i=i+1) begin
             if (IN_stDataUOp[i].valid && (!IN_branch.taken ||
-                (!IN_branch.flush && $signed(IN_stDataUOp[i].storeSqN - IN_branch.storeSqN) <= 0))
+                (!IN_branch.flush && SqN_LE(IN_stDataUOp[i].storeSqN, IN_branch.storeSqN)))
             ) begin
                 logic[IDX_LEN-1:0] idx = IN_stDataUOp[i].storeSqN[IDX_LEN-1:0];
 
@@ -414,7 +415,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Set Address
         for (integer i = 0; i < NUM_AGUS; i=i+1) begin
             if (IN_uopSt[i].valid && IN_uopSt[i].isStore &&
-                (!IN_branch.taken || ($signed(IN_uopSt[i].sqN - IN_branch.sqN) <= 0 && !IN_branch.flush))
+                (!IN_branch.taken || (SqN_LE(IN_uopSt[i].sqN, IN_branch.sqN) && !IN_branch.flush))
             ) begin
                 reg[IDX_LEN-1:0] index = IN_uopSt[i].storeSqN[IDX_LEN-1:0];
                 assert(index[0] == i[0]); index[0] = i[0];

@@ -109,7 +109,7 @@ always@(posedge clk) begin
     OUT_uop <= 'x;
     OUT_uop.valid <= 0;
 
-    if (!rst && en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+    if (!rst && en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
 
         reg[4:0] except = 0;
 

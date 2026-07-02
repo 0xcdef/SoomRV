@@ -27,7 +27,7 @@ always_ff@(posedge clk) OUT_PERFC_branchMispr <= OUT_PERFC_branchMispr_c;
 logic[0:0] priorityPort;
 
 always_ff@(posedge clk) begin
-    priorityPort <= $signed(IN_isUOps[1].sqN - IN_isUOps[0].sqN) > 0;
+    priorityPort <= SqN_GT(IN_isUOps[1].sqN, IN_isUOps[0].sqN);
 end
 
 BranchProv intPortBranch;
@@ -47,7 +47,7 @@ always_comb begin
     branch_c.taken = 0;
     OUT_PERFC_branchMispr_c = 0;
 
-    if (compBranches[0].taken && (!compBranches[1].taken || ($signed(compBranches[0].sqN - compBranches[1].sqN) < 0))) begin
+    if (compBranches[0].taken && (!compBranches[1].taken || SqN_LT(compBranches[0].sqN, compBranches[1].sqN))) begin
         branch_c = compBranches[0];
         if (!IN_mispredFlush)
             OUT_PERFC_branchMispr_c = 1;

@@ -87,7 +87,7 @@ always_comb begin
         // If it needs forwarding from current cycle's store, we also delay the load.
         for (integer i = 0; i < NUM_AGUS; i=i+1) begin
             if (i != h) begin
-                if (IN_uop[h].valid && IN_uop[h].isLoad && $signed(IN_uop[i].loadSqN - IN_uop[h].loadSqN) <= 0 &&
+                if (IN_uop[h].valid && IN_uop[h].isLoad && SqN_LE(IN_uop[i].loadSqN, IN_uop[h].loadSqN) &&
                     IN_uop[i].valid && IN_uop[i].isStore &&
                     (!IN_uop[i].doNotCommit || IN_uop[i].loadSqN != IN_uop[h].loadSqN) &&
                     IN_uop[h].addr[31:2] == IN_uop[i].addr[31:2] &&
@@ -158,7 +158,7 @@ for (genvar h = 0; h < NUM_AGUS; h=h+1) begin
     RangeMaskGen#(NUM_ENTRIES, 1) isBeforeMaskGen
     (
         .IN_allOnes(1'b0),
-        .IN_enable($signed(IN_uop[h].loadSqN - (lastBaseIndex + SqN'(NUM_ENTRIES))) < 0),
+        .IN_enable(SqN_LT(IN_uop[h].loadSqN, (lastBaseIndex + SqN'(NUM_ENTRIES)))),
         .IN_startIdx(startIdx),
         .IN_endIdx(lastBaseIndex[$clog2(NUM_ENTRIES)-1:0]),
         .OUT_range(isBefore[h])
@@ -309,9 +309,9 @@ always_comb begin
     OUT_branch.taken = 0;
 
     for (integer i = 0; i < NUM_AGUS; i=i+1)
-        if (IN_uop[i].valid && IN_uop[i].isStore && (!IN_branch.taken || $signed(IN_uop[i].sqN - IN_branch.sqN) <= 0)) begin
+        if (IN_uop[i].valid && IN_uop[i].isStore && (!IN_branch.taken || SqN_LE(IN_uop[i].sqN, IN_branch.sqN))) begin
             if ((storeIsConflict[i] || (IN_uop[i].isLrSc && !storeHasRsv[i])) &&
-                (!prevStoreConflict || $signed(IN_uop[i].sqN - prevStoreConflictSqN) < 0)) begin
+                (!prevStoreConflict || SqN_LT(IN_uop[i].sqN, prevStoreConflictSqN))) begin
                 // We reset back to the op after the store when a load collision occurs, even though you only need to
                 // go back to the offending load. This way we don't need to keep a snapshot of IFetch state for every load
                 // in the buffer, we just use the store's snapshot.
@@ -391,7 +391,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Delete reservation on SC
         for (integer i = 0; i < NUM_AGUS; i=i+1) begin
             if (IN_uop[i].valid &&
-                (!IN_branch.taken || $signed(IN_uop[i].sqN - IN_branch.sqN) <= 0) &&
+                (!IN_branch.taken || SqN_LE(IN_uop[i].sqN, IN_branch.sqN)) &&
                 IN_uop[i].isStore && IN_uop[i].isLrSc
             ) begin
                 comRsv <= LoadRsv'{valid: 0, default: 'x};
@@ -399,8 +399,8 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         end
 
         // Commit Load Reservations
-        if (specRsv.valid && (!IN_branch.taken || $signed(specRsv.sqN - IN_branch.sqN) < 0) &&
-            ($signed(specRsv.sqN - IN_comSqN) < 0)
+        if (specRsv.valid && (!IN_branch.taken || SqN_LT(specRsv.sqN, IN_branch.sqN)) &&
+            SqN_LT(specRsv.sqN, IN_comSqN)
         ) begin
             comRsv <= specRsv;
             specRsv <= LoadRsv'{valid: 0, default: 'x};
@@ -415,12 +415,12 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Invalidate misspeculated state
         if (IN_branch.taken) begin
             for (integer i = 0; i < NUM_AGUS; i=i+1)
-                if ($signed(lateLoadUOp[i].sqN - IN_branch.sqN) > 0 || IN_branch.flush) begin
+                if (SqN_GT(lateLoadUOp[i].sqN, IN_branch.sqN) || IN_branch.flush) begin
                     lateLoadUOp[i] <= 'x;
                     lateLoadUOp[i].valid <= 0;
                 end
 
-            if (specRsv.valid && $signed(specRsv.sqN - IN_branch.sqN) >= 0)
+            if (specRsv.valid && SqN_GE(specRsv.sqN, IN_branch.sqN))
                 specRsv <= LoadRsv'{valid: 0, default: 'x};
         end
         else begin
@@ -488,7 +488,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
 
         // Insert new entries, check stores
         for (integer i = 0; i < NUM_AGUS; i=i+1)
-            if (IN_uop[i].valid && IN_uop[i].isLoad && (!IN_branch.taken || $signed(IN_uop[i].sqN - IN_branch.sqN) <= 0)) begin
+            if (IN_uop[i].valid && IN_uop[i].isLoad && (!IN_branch.taken || SqN_LE(IN_uop[i].sqN, IN_branch.sqN))) begin
 
                 reg[$clog2(NUM_ENTRIES)-1:0] index = IN_uop[i].loadSqN[$clog2(NUM_ENTRIES)-1:0];
                 entries[index].storeSqN <= IN_uop[i].storeSqN;

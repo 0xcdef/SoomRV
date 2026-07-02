@@ -19,6 +19,24 @@ typedef logic[$clog2(`CASSOC)-1:0] AssocIdx_t;
 
 localparam Tag TAG_ZERO = {1'b1, RFTag'(0)};
 
+// Sequence number comparison utilities.
+// These encapsulate the signed-wraparound comparison idiom used throughout.
+function automatic logic SqN_LE(SqN a, SqN b);
+    return $signed(a - b) <= 0;
+endfunction
+
+function automatic logic SqN_LT(SqN a, SqN b);
+    return $signed(a - b) < 0;
+endfunction
+
+function automatic logic SqN_GE(SqN a, SqN b);
+    return $signed(a - b) >= 0;
+endfunction
+
+function automatic logic SqN_GT(SqN a, SqN b);
+    return $signed(a - b) > 0;
+endfunction
+
 typedef enum logic[5:0]
 {
     INT_ADD,

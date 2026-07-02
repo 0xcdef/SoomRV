@@ -133,7 +133,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
     end
     else begin
         for (integer i = 0; i < NUM_UOPS; i=i+1) begin
-            if (!IN_stall[i] && IN_uop[i].valid && (!IN_branch.taken || ($signed(IN_uop[i].sqN - IN_branch.sqN) <= 0))) begin
+            if (!IN_stall[i] && IN_uop[i].valid && (!IN_branch.taken || SqN_LE(IN_uop[i].sqN, IN_branch.sqN))) begin
 
                 outUOpReg[i].imm <= IN_uop[i].imm;
 
@@ -183,7 +183,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                     operandIsReg[i][1] <= 1;
                 end
             end
-            else if (!IN_stall[i] || (outUOpReg[i].valid && IN_branch.taken && $signed(outUOpReg[i].sqN - IN_branch.sqN) > 0)) begin
+            else if (!IN_stall[i] || (outUOpReg[i].valid && IN_branch.taken && SqN_GT(outUOpReg[i].sqN, IN_branch.sqN))) begin
                 outUOpReg[i] <= 'x;
                 outUOpReg[i].valid <= 0;
             end

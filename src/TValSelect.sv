@@ -10,8 +10,8 @@ module TValSelect#(parameter NUM_TVAL_PROVS=2)
 );
 
 wire invalidateCurTVal_c = curTVal.live && (
-    $signed(IN_commitSqN - curTVal.sqN) > 0 ||
-    (IN_branch.taken && $signed(curTVal.sqN - IN_branch.sqN) > 0));
+    SqN_GT(IN_commitSqN, curTVal.sqN) ||
+    (IN_branch.taken && SqN_GT(curTVal.sqN, IN_branch.sqN)));
 
 reg invalidateCurTVal;
 
@@ -29,7 +29,7 @@ always_comb begin
     earliest.valid = 0;
     for (integer i = 0; i < NUM_TVAL_PROVS; i++) begin
         if (IN_tvalProvs[i].valid &&
-            (!earliest.valid || $signed(earliest.sqN - IN_tvalProvs[i].sqN) > 0)
+            (!earliest.valid || SqN_GT(earliest.sqN, IN_tvalProvs[i].sqN))
         ) begin
             earliest = IN_tvalProvs[i];
         end
@@ -54,8 +54,8 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Do not overwrite yet if invalidateCurTVal(_c). In that case, the trap op has just committed.
         // The trap then needs a few (2) cycles to fire, at which point everything will be flushed.
         if (earliest.valid &&
-            (!IN_branch.taken || $signed(earliest.sqN - IN_branch.sqN) < 0) &&
-            (!curTVal.live || $signed(curTVal.sqN - earliest.sqN) >= 0)
+            (!IN_branch.taken || SqN_LT(earliest.sqN, IN_branch.sqN)) &&
+            (!curTVal.live || SqN_GE(curTVal.sqN, earliest.sqN))
         ) begin
             curTVal.tval <= earliest.tval;
             curTVal.sqN <= earliest.sqN;

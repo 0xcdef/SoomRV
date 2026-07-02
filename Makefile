@@ -35,6 +35,8 @@ SRC_FILES = \
 	src/lib/OpDownsample.sv \
 	src/lib/PopCnt.sv \
 	src/lib/FIFO.sv \
+	src/lib/UOpSort.sv \
+	src/lib/ReadResultRouter.sv \
 	src/Config.sv \
 	src/Include.sv  \
 	src/InstrDecoder.sv  \

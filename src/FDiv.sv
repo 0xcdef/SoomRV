@@ -38,7 +38,7 @@ divSqrtRecFN_small#(8, 24, 0) fdiv
     .control(`flControl_tininessAfterRounding),
 
     .inReady(ready),
-    .inValid(en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)),
+    .inValid(en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))),
 
     .sqrtOp(IN_uop.opcode[0]),
     .a(srcArec),
@@ -65,7 +65,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         OUT_uop <= RES_UOp'{valid: 0, default: 'x};
         running <= 0;
     end
-    else if (!running && en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+    else if (!running && en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
 
         // Store metadata in output uop (without setting it valid)
         OUT_uop.tagDst <= IN_uop.tagDst;
@@ -76,7 +76,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
 
         running <= 1;
     end
-    else if (running && outValid && (!IN_branch.taken || $signed(OUT_uop.sqN - IN_branch.sqN) <= 0)) begin
+    else if (running && outValid && (!IN_branch.taken || SqN_LE(OUT_uop.sqN, IN_branch.sqN))) begin
         OUT_uop.valid <= 1;
         OUT_uop.result <= fpResult;
 
@@ -95,11 +95,11 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         running <= 0;
     end
     else begin
-        if ((IN_branch.taken && $signed(OUT_uop.sqN - IN_branch.sqN) > 0) || IN_wbAvail) begin
+        if ((IN_branch.taken && SqN_GT(OUT_uop.sqN, IN_branch.sqN)) || IN_wbAvail) begin
             OUT_uop.valid <= 0;
         end
 
-        if (IN_branch.taken && $signed(OUT_uop.sqN - IN_branch.sqN) > 0) begin
+        if (IN_branch.taken && SqN_GT(OUT_uop.sqN, IN_branch.sqN)) begin
             running <= 0;
         end
     end

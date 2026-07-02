@@ -214,7 +214,7 @@ always_comb begin
             // cache table port is being used to handle cache miss
         end
         else if (IN_uopLd[idx].valid &&
-            (!IN_branch.taken || IN_uopLd[idx].external || $signed(IN_uopLd[idx].sqN - IN_branch.sqN) <= 0)
+            (!IN_branch.taken || IN_uopLd[idx].external || SqN_LE(IN_uopLd[idx].sqN, IN_branch.sqN))
         ) begin
             selLd[i] = IN_uopLd[idx];
             selLdSrc_c[i] = SRC_LB;
@@ -332,7 +332,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                 loadCacheAccessFailed[i][0] <= IF_cache.busy[i];
             end
 
-            if (ldOps_0[i].valid && (!IN_branch.taken || ldOps_0[i].external || $signed(ldOps_0[i].sqN - IN_branch.sqN) <= 0) &&
+            if (ldOps_0[i].valid && (!IN_branch.taken || ldOps_0[i].external || SqN_LE(ldOps_0[i].sqN, IN_branch.sqN)) &&
                 // if the BLSU is busy, we place the OP in the Load Miss Queue.
                 (!isCacheBypassLdUOp[i] || BLSU_ldStall)
             ) begin

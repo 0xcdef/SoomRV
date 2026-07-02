@@ -131,7 +131,7 @@ reg[SIZE-1:0] deqCandidate_c;
 always_comb begin
     for (integer i = 0; i < SIZE; i=i+1) begin
         deqCandidate_c[i] = (i < insertIndex) && &(queue[i].avail | newAvail[i]) &&
-            $signed(queue[i].storeSqN - IN_maxStoreSqN) <= 0;
+            SqN_LE(queue[i].storeSqN, IN_maxStoreSqN);
     end
 end
 
@@ -165,14 +165,14 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         newInsertIndex = 0;
         // Set insert index to first invalid entry
         for (integer i = 0; i < SIZE; i=i+1) begin
-            if (i < insertIndex && ($signed(queue[i].storeSqN - IN_branch.storeSqN) <= 0) && !IN_branch.flush) begin
+            if (i < insertIndex && SqN_LE(queue[i].storeSqN, IN_branch.storeSqN) && !IN_branch.flush) begin
                 newInsertIndex = i[$clog2(SIZE):0] + 1;
             end
         end
         insertIndex <= newInsertIndex;
 
 
-        if (IN_ready || $signed(OUT_uop.storeSqN - IN_branch.storeSqN) > 0 || IN_branch.flush) begin
+        if (IN_ready || SqN_GT(OUT_uop.storeSqN, IN_branch.storeSqN) || IN_branch.flush) begin
             OUT_uop <= StDataLookupUOp'{valid: 0, default: 'x};
         end
     end

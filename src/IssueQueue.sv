@@ -189,12 +189,12 @@ always_comb begin
             // Only issue loads that fit into load order buffer
             (!HasFU(FU_AGU) ||
                 (queue[i].fu != FU_AGU && queue[i].fu != FU_ATOMIC) ||
-                (queue[i].opcode >= LSU_SC_W && queue[i].opcode < ATOMIC_AMOSWAP_W) || $signed(queue[i].loadSqN - IN_maxLoadSqN) <= 0) &&
+                (queue[i].opcode >= LSU_SC_W && queue[i].opcode < ATOMIC_AMOSWAP_W) || SqN_LE(queue[i].loadSqN, IN_maxLoadSqN)) &&
 
             // Only stores that fit into store queue
             (!HasFU(FU_AGU) ||
                 (queue[i].fu != FU_AGU && queue[i].fu != FU_ATOMIC) ||
-                (queue[i].opcode < LSU_SC_W) || $signed(queue[i].storeSqN - IN_maxStoreSqN) <= 0) &&
+                (queue[i].opcode < LSU_SC_W) || SqN_LE(queue[i].storeSqN, IN_maxStoreSqN)) &&
 
             // Issue SCs in order (currently we don't have a recovery mechanism for reservations)
             (!HasFU(FU_AGU) ||
@@ -243,8 +243,8 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         for (integer i = 0; i < SIZE; i=i+1) begin
             if (i < insertIndex &&
                 (IN_branch.flush ?
-                    $signed(queue[i].sqN - IN_branch.sqN) <  0 :
-                    $signed(queue[i].sqN - IN_branch.sqN) <= 0)
+                    SqN_LT(queue[i].sqN, IN_branch.sqN) :
+                    SqN_LE(queue[i].sqN, IN_branch.sqN))
             ) begin
                 newInsertIndex = i[$clog2(SIZE):0] + 1;
             end
@@ -252,7 +252,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         insertIndex <= newInsertIndex;
 
 
-        if (!IN_stall || $signed(OUT_uop.sqN - IN_branch.sqN) > 0) begin
+        if (!IN_stall || SqN_GT(OUT_uop.sqN, IN_branch.sqN)) begin
             OUT_uop <= 'x;
             OUT_uop.valid <= 0;
         end
@@ -400,7 +400,7 @@ end
 always_ff@(posedge clk) begin
     for (integer i = 1; i < SIZE; i=i+1) begin
         if (i[$clog2(SIZE):0] < insertIndex) begin
-            assert($signed(queue[i].sqN - queue[i-1].sqN) > 0);
+            assert(SqN_GT(queue[i].sqN, queue[i-1].sqN));
         end
     end
 end

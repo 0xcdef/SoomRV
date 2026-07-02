@@ -121,27 +121,25 @@ always_comb begin
     end
 end
 
-typedef struct packed
-{
-    BankIdx bank;
-    OutPortIdx port;
-} Read;
-
-Read readIdxs[1:0][INPUT_READS-1:0];
-always_ff@(posedge clk) begin
-    for (integer i = 0; i < INPUT_READS; i=i+1) begin
-        readIdxs[0][i] <= Read'{bank: IN_reads[i].addr[BANK_OFFSET+:OUTPUT_BANKS == 1 ? 1 : $clog2(OUTPUT_BANKS)], port: outPortIdx[i]};
-
-        if (OUTPUT_BANKS == 1) readIdxs[0][i].bank <= 0;
-        if (OUTPUT_PORTS == 1) readIdxs[0][i].port <= 0;
-    end
-    readIdxs[1] <= readIdxs[0];
-end
-
+BankIdx routerBank[INPUT_READS-1:0];
+OutPortIdx routerPort[INPUT_READS-1:0];
 always_comb begin
     for (integer i = 0; i < INPUT_READS; i=i+1) begin
-        OUT_portRData[i] = IN_portRData[readIdxs[1][i].bank][readIdxs[1][i].port];
+        routerBank[i] = IN_reads[i].addr[BANK_OFFSET+:OUTPUT_BANKS == 1 ? 1 : $clog2(OUTPUT_BANKS)];
+        routerPort[i] = outPortIdx[i];
     end
 end
+ReadResultRouter#(
+    .INPUT_PORTS(INPUT_READS),
+    .OUTPUT_PORTS(OUTPUT_PORTS),
+    .OUTPUT_BANKS(OUTPUT_BANKS),
+    .DATA_WIDTH(DATA_WIDTH)
+) readRouter (
+    .clk(clk),
+    .IN_bank(routerBank),
+    .IN_port(routerPort),
+    .IN_portRData(IN_portRData),
+    .OUT_portRData(OUT_portRData)
+);
 
 endmodule
