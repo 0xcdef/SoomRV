@@ -258,7 +258,7 @@ end
 always_comb begin
     OUT_eldOp = 'x;
     OUT_eldOp.valid =
-        !rst && issUOp_c.valid && issUOp_c.isLoad && (!IN_branch.taken || $signed(issUOp_c.sqN - IN_branch.sqN) <= 0);
+        !rst && issUOp_c.valid && issUOp_c.isLoad && (!IN_branch.taken || SqN_LE(issUOp_c.sqN, IN_branch.sqN));
 
     if (OUT_eldOp.valid)
         OUT_eldOp.addr = issUOp_c.addr[11:0];
@@ -340,7 +340,7 @@ always_comb begin
     TMQ_uopReady = 'x;
 
     if (issUOp_c.valid &&
-        (!IN_branch.taken || $signed(issUOp_c.sqN - IN_branch.sqN) <= 0) &&
+        (!IN_branch.taken || SqN_LE(issUOp_c.sqN, IN_branch.sqN)) &&
         (IN_vmem.sv32en && exceptFlags == FLAGS_NONE && !IN_tlb.hit)
     ) begin
         tlbMiss = 1;
@@ -384,7 +384,7 @@ always_ff@(posedge clk) begin
 
         // Pipeline
         if (issUOp_c.valid &&
-            (!IN_branch.taken || $signed(issUOp_c.sqN - IN_branch.sqN) <= 0)
+            (!IN_branch.taken || SqN_LE(issUOp_c.sqN, IN_branch.sqN))
         ) begin
 
             reg doIssue = 1;

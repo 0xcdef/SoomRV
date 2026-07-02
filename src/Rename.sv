@@ -282,7 +282,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
             failSc <= IN_branch.isSCFail;
 
             for (integer i = 0; i < WIDTH_ISSUE; i=i+1) begin
-                if ($signed(OUT_uop[i].sqN - IN_branch.sqN) > 0) begin
+                if (SqN_GT(OUT_uop[i].sqN, IN_branch.sqN)) begin
                     OUT_uop[i] <= R_UOp'{valid: 0, validIQ: 0, default: 'x};
                 end
             end

@@ -61,19 +61,21 @@ function automatic SqN GetSqN(logic[ID_LEN-1:0] idx);
 endfunction
 
 R_UOp rnUOpSorted[WIDTH_RN-1:0];
+logic[WIDTH_RN-1:0] rnUOpValid;
+SqN rnUOpSqN[WIDTH_RN-1:0];
 always_comb begin
     for (integer i = 0; i < WIDTH_RN; i=i+1) begin
-        rnUOpSorted[i] = 'x;
-        rnUOpSorted[i].valid = 0;
-
-        for (integer j = 0; j < WIDTH_RN; j=j+1) begin
-            // This could be one-hot...
-            if (IN_uop[j].valid && IN_uop[j].sqN[$clog2(WIDTH_RN)-1:0] == i[$clog2(WIDTH_RN)-1:0]) begin
-                rnUOpSorted[i] = IN_uop[j];
-            end
-        end
+        rnUOpValid[i] = IN_uop[i].valid;
+        rnUOpSqN[i] = IN_uop[i].sqN;
     end
 end
+UOpSort#(.WIDTH(WIDTH_RN), .UOP_T(R_UOp)) rnSort
+(
+    .IN_uop(IN_uop),
+    .IN_valid(rnUOpValid),
+    .IN_sqN(rnUOpSqN),
+    .OUT_sorted(rnUOpSorted)
+);
 
 // "entries" is written to sequentially by rename
 // "flags" is written to out-of-order as ops execute
@@ -192,10 +194,10 @@ reg misprReplayEnd;
 always_comb begin
     for (integer i = 0; i < WIDTH; i=i+1) begin
         SqN curSqN = (misprReplay_c.iterSqN + SqN'(i));
-        misprReplayFwdMask[i] = $signed(curSqN - misprReplay_c.endSqN) <= 0;
+        misprReplayFwdMask[i] = SqN_LE(curSqN, misprReplay_c.endSqN);
 
         if (i == WIDTH-1)
-            misprReplayEnd = !misprReplayFwdMask[i] || $signed(curSqN - misprReplay_c.endSqN) == 0;
+            misprReplayEnd = !misprReplayFwdMask[i] || (curSqN == misprReplay_c.endSqN);
     end
 end
 
@@ -282,11 +284,11 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                 reg isRenamed = (i[$clog2(LENGTH):0] < $signed(lastIndex - baseIndex));
                 reg isExecuted = deqFlags[i] != FLAGS_NX;
                 reg noFlagConflict = (!pred || (deqFlags[i] == FLAGS_NONE));
-                reg lbAllowsCommit = (!IN_ldComLimit.valid || $signed(loadSqN - IN_ldComLimit.sqN) < 0);
+                reg lbAllowsCommit = (!IN_ldComLimit.valid || SqN_LT(loadSqN, IN_ldComLimit.sqN));
                 reg sqAllowsCommit = 1;
                 for (integer j = 0; j < NUM_AGUS; j=j+1)
                     sqAllowsCommit &= (!IN_stComLimit[j].valid ||
-                        $signed(storeSqN - IN_stComLimit[j].sqN) < 0);
+                        SqN_LT(storeSqN, IN_stComLimit[j].sqN));
 
                 if (!temp && isRenamed &&
                     ((isExecuted && noFlagConflict && sqAllowsCommit && lbAllowsCommit) || timeoutCommit)
@@ -450,7 +452,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
 
         // Mark committed ops as valid and set flags
         for (integer i = 0; i < NUM_FLAG_UOPS; i=i+1) begin
-            if (IN_flagUOps[i].valid && (!IN_branch.taken || $signed(IN_flagUOps[i].sqN - IN_branch.sqN) <= 0) && !IN_flagUOps[i].doNotCommit) begin
+            if (IN_flagUOps[i].valid && (!IN_branch.taken || SqN_LE(IN_flagUOps[i].sqN, IN_branch.sqN)) && !IN_flagUOps[i].doNotCommit) begin
 
                 reg[$clog2(LENGTH)-1:0] id = IN_flagUOps[i].sqN[ID_LEN-1:0];
                 flags[id] <= IN_flagUOps[i].flags;

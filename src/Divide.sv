@@ -40,7 +40,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         d <= 'x;
     end
     else begin
-        if (en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+        if (en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
             running <= 1;
             uop <= IN_uop;
             cnt <= 31;
@@ -65,7 +65,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         end
         else if (running) begin
 
-            if (IN_branch.taken && $signed(IN_branch.sqN - uop.sqN) < 0) begin
+            if (IN_branch.taken && SqN_LT(IN_branch.sqN, uop.sqN)) begin
                 running <= 0;
                 uop.valid <= 0;
                 OUT_uop.valid <= 0;

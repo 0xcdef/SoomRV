@@ -781,7 +781,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                 mhpmcounter[11 + IN_perfcInfo.stallCause] + 64'(IN_perfcInfo.stallWeigth) + 1;
 
 
-        if (en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+        if (en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
             OUT_uop.valid <= 1;
             OUT_uop.doNotCommit <= 0;
             OUT_uop.flags <= FLAGS_NONE;

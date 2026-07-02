@@ -91,7 +91,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         // Invalidate
         if (IN_branch.taken) begin
             for (integer i = 0; i < SIZE; i=i+1) begin
-                if (queue[i].valid && $signed(queue[i].sqN - IN_branch.sqN) > 0) begin
+                if (queue[i].valid && SqN_GT(queue[i].sqN, IN_branch.sqN)) begin
                     ready[i] <= 'x;
                     queue[i] <= 'x;
                     queue[i].valid <= 0;
@@ -100,19 +100,19 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         end
 
         // Enqueue
-        if (IN_enqueue && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+        if (IN_enqueue && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
             assert(idxInValid);
             ready[idxIn] <= (!IN_vmem.sv32en) || IN_uopReady;
             queue[idxIn] <= IN_uop;
         end
 
         // Dequeue
-        if (IN_dequeue || (IN_branch.taken && $signed(OUT_uop.sqN - IN_branch.sqN) > 0)) begin
+        if (IN_dequeue || (IN_branch.taken && SqN_GT(OUT_uop.sqN, IN_branch.sqN))) begin
             OUT_uop <= 'x;
             OUT_uop.valid <= 0;
         end
         if ((!OUT_uop.valid || IN_dequeue) && idxOutValid) begin
-            if (queue[idxOut].valid && (!IN_branch.taken || $signed(queue[idxOut].sqN - IN_branch.sqN) <= 0)) begin
+            if (queue[idxOut].valid && (!IN_branch.taken || SqN_LE(queue[idxOut].sqN, IN_branch.sqN))) begin
                 OUT_uop <= queue[idxOut];
                 ready[idxOut] <= 'x;
                 queue[idxOut] <= 'x;

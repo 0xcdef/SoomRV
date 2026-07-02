@@ -51,7 +51,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
     end
     else begin
 
-        if (en && IN_uop.valid && (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)) begin
+        if (en && IN_uop.valid && (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))) begin
             pl[0].valid <= 1;
             pl[0].tagDst <= IN_uop.tagDst;
             pl[0].sqN <= IN_uop.sqN;
@@ -85,7 +85,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         begin
             for (integer i = 0; i < NUM_STAGES; i=i+1) begin
 
-                if (pl[i].valid && (!IN_branch.taken || $signed(pl[i].sqN - IN_branch.sqN) <= 0)) begin
+                if (pl[i].valid && (!IN_branch.taken || SqN_LE(pl[i].sqN, IN_branch.sqN))) begin
 
                     pl[i+1] <= pl[i];
                     pl[i+1].res <= pl[i].res + ((pl[i].srcA * pl[i].srcB[(BITS*i)+:BITS]) << (BITS*i));
@@ -94,7 +94,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                     pl[i+1].valid <= 0;
             end
 
-            if (pl[NUM_STAGES].valid && (!IN_branch.taken || $signed(pl[NUM_STAGES].sqN - IN_branch.sqN) <= 0)) begin
+            if (pl[NUM_STAGES].valid && (!IN_branch.taken || SqN_LE(pl[NUM_STAGES].sqN, IN_branch.sqN))) begin
 
                 OUT_uop.valid <= 1;
                 OUT_uop.tagDst <= pl[NUM_STAGES].tagDst;

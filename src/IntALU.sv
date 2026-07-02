@@ -187,7 +187,7 @@ if (HasFU(FU_BRANCH)) begin
 
         if (rst) ;
         else if (IN_uop.valid && IN_uop.fu == FU_BRANCH &&
-            (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)
+            (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))
         ) begin
             branch_c.sqN = IN_uop.sqN;
             branch_c.loadSqN = IN_uop.loadSqN;
@@ -259,7 +259,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
 
     if (rst) ;
     else if (IN_uop.valid && HasFU(IN_uop.fu) &&
-        (!IN_branch.taken || $signed(IN_uop.sqN - IN_branch.sqN) <= 0)
+        (!IN_branch.taken || SqN_LE(IN_uop.sqN, IN_branch.sqN))
     ) begin
         OUT_uop.result <= resC;
         OUT_uop.tagDst <= IN_uop.tagDst;

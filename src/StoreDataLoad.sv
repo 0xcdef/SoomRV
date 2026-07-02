@@ -67,13 +67,13 @@ generate for (genvar i = 0; i < WIDTH; i=i+1) begin
             end
 
             if (!uopATO.valid ||
-                (IN_branch.taken && (IN_branch.flush || $signed(uopIQ.storeSqN - IN_branch.storeSqN) > 0))
+                (IN_branch.taken && (IN_branch.flush || SqN_GT(uopIQ.storeSqN, IN_branch.storeSqN)))
             ) begin
                 uopIQ <= StDataUOp'{valid: 0, default: 'x};
             end
 
             if (IN_uop[i].valid && OUT_ready[i] && (!IN_branch.taken ||
-                (!IN_branch.flush && $signed(IN_uop[i].storeSqN - IN_branch.storeSqN) <= 0))
+                (!IN_branch.flush && SqN_LE(IN_uop[i].storeSqN, IN_branch.storeSqN)))
             ) begin
                 uopIQ.valid <= 1;
                 uopIQ.storeSqN <= IN_uop[i].storeSqN;

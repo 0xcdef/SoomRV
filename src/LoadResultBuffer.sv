@@ -87,7 +87,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
 
         // Enqueue
         if (enqLMQ_c.valid && enq.valid &&
-            (!IN_branch.taken || enqLMQ_c.external || $signed(enqLMQ_c.sqN - IN_branch.sqN) <= 0)) begin
+            (!IN_branch.taken || enqLMQ_c.external || SqN_LE(enqLMQ_c.sqN, IN_branch.sqN))) begin
             entries[enq.idx] <= enqLMQ_c;
         end
 
@@ -95,7 +95,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
         if (IN_branch.taken)
             for (integer i = 0; i < SIZE; i=i+1) begin
                 if (entries[i].valid && !entries[i].external &&
-                    $signed(entries[i].sqN - IN_branch.sqN) > 0
+                    SqN_GT(entries[i].sqN, IN_branch.sqN)
                 ) begin
                     entries[i] <= LoadResUOp'{valid: 0, default: 'x};
                 end

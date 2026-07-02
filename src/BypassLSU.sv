@@ -25,7 +25,7 @@ reg[31:0] result;
 
 LD_UOp activeLd;
 
-wire invalidateActiveLd = !(activeLd.external || !IN_branch.taken || $signed(activeLd.sqN - IN_branch.sqN) <= 0);
+wire invalidateActiveLd = !(activeLd.external || !IN_branch.taken || SqN_LE(activeLd.sqN, IN_branch.sqN));
 
 enum logic[2:0]
 {
@@ -89,7 +89,7 @@ always_ff@(posedge clk /*or posedge rst*/) begin
                     state <= RQ_ST;
                 end
                 else if (IN_uopLd.valid && IN_uopLdEn && !OUT_ldStall &&
-                    (IN_uopLd.external || !IN_branch.taken || $signed(IN_uopLd.sqN - IN_branch.sqN) <= 0)
+                    (IN_uopLd.external || !IN_branch.taken || SqN_LE(IN_uopLd.sqN, IN_branch.sqN))
                 ) begin
 
                     case (IN_uopLd.size)
